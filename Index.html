@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>EAGLEEYE HELMET v1.0</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background: #000;
+            color: #00ff9d;
+            font-family: 'Courier New', monospace;
+            overflow: hidden;
+            touch-action: none;
+        }
+        #video {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            z-index: 1;
+            filter: contrast(1.3) brightness(1.1);
+        }
+        #canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 5;
+            pointer-events: none;
+        }
+        .hud {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+            pointer-events: none;
+        }
+        .scanline {
+            position: absolute;
+            top: -100%;
+            left: 0;
+            width: 100%;
+            height: 4px;
+            background: linear-gradient(transparent, #00ff9d, transparent);
+            animation: scan 3s linear infinite;
+            opacity: 0.6;
+        }
+        @keyframes scan {
+            0% { top: -100%; }
+            100% { top: 100%; }
+        }
+        .reticle {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 140px;
+            height: 140px;
+            border: 2px solid #00ff9d;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 0 50px #00ff9d;
+        }
+        .reticle::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: -30px;
+            width: calc(100% + 60px);
+            height: 2px;
+            background: #00ff9d;
+            transform: translateY(-50%);
+        }
+        .reticle::after {
+            content: '';
+            position: absolute;
+            left: 50%;
+            top: -30px;
+            height: calc(100% + 60px);
+            width: 2px;
+            background: #00ff9d;
+            transform: translateX(-50%);
+        }
+        .corner {
+            position: absolute;
+            width: 90px;
+            height: 90px;
+            border: 3px solid #00ff9d;
+        }
+        .tl { top: 15px; left: 15px; border-right: none; border-bottom: none; }
+        .tr { top: 15px; right: 15px; border-left: none; border-bottom: none; }
+        .bl { bottom: 15px; left: 15px; border-right: none; border-top: none; }
+        .br { bottom: 15px; right: 15px; border-left: none; border-top: none; }
+        .data {
+            position: absolute;
+            background: rgba(0, 20, 10, 0.9);
+            padding: 10px 18px;
+            border: 1px solid #00ff9d;
+            font-size: 0.95rem;
+            pointer-events: auto;
+        }
+        .top-left { top: 25px; left: 130px; }
+        .top-right { top: 25px; right: 25px; text-align: right; }
+        .bottom-left { bottom: 120px; left: 25px; }
+        .bottom-right { bottom: 120px; right: 25px; }
+        button {
+            background: transparent;
+            border: 2px solid #00ff9d;
+            color: #00ff9d;
+            padding: 14px 28px;
+            margin: 6px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            pointer-events: auto;
+            display: block;
+            width: 180px;
+        }
+        button:hover, button.active {
+            background: #00ff9d;
+            color: #000;
+            box-shadow: 0 0 25px #00ff9d;
+        }
+        .title {
+            position: absolute;
+            top: 35px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 2.4rem;
+            letter-spacing: 8px;
+            text-shadow: 0 0 40px #00ff9d;
+            z-index: 20;
+            pointer-events: none;
+        }
+        .status {
+            position: absolute;
+            bottom: 25px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.9);
+            padding: 8px 30px;
+            border: 1px solid #00ff9d;
+            font-size: 1.1rem;
+        }
+        .threat {
+            position: absolute;
+            border: 2px solid #ff0000;
+            color: #ff0000;
+            padding: 2px 8px;
+            font-size: 0.8rem;
+            pointer-events: none;
+            animation: pulse 1s infinite;
+        }
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.4; }
+            100% { opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+    <video id="video" autoplay playsinline></video>
+    <canvas id="canvas"></canvas>
+    
+    <div class="hud">
+        <div class="scanline"></div>
+        
+        <div class="corner tl"></div>
+        <div class="corner tr"></div>
+        <div class="corner bl"></div>
+        <div class="corner br"></div>
+        
+        <div class="reticle"></div>
+        
+        <div class="title">EAGLEEYE HELMET</div>
+        
+        <div class="data top-left">
+            BLUE FORCE: <span id="blueforce">4</span> ACTIVE<br>
+            THREATS: <span id="threats">0</span> DETECTED<br>
+            MODE: <span id="mode">MULTI-SPECTRAL</span><br>
+            ZOOM: <span id="zoom">1.0x</span>
+        </div>
+        
+        <div class="data top-right">
+            03:14<br>
+            <span id="gps">29.65°N 82.32°W</span><br>
+            BAT: 94%<br>
+            LATTICE: CONNECTED
+        </div>
+        
+        <div class="data bottom-left">
+            <button onclick="toggleMode('day')">DAY VISION</button>
+            <button onclick="toggleMode('night')">NIGHT VISION</button>
+            <button onclick="toggleMode('thermal')">THERMAL</button>
+            <button onclick="toggleZoom()">ZOOM CYCLE</button>
+            <button onclick="startRecording()">RECORD</button>
+            <button onclick="scanTargets()">SCAN TARGETS</button>
+        </div>
+        
+        <div class="data bottom-right">
+            <button onclick="toggleBlueForce()">BLUE FORCE TRACK</button>
+            <button onclick="autoTargetRecognition()">AUTO RECOGNITION</button>
+            <button onclick="activateLattice()">LATTICE FUSION</button>
+            <button onclick="environmentalEnhance()">ADAPTIVE ENHANCE</button>
+        </div>
+        
+        <div class="status" id="status">BACK CAMERA ACTIVE • MULTI-SPECTRAL ONLINE • LATTICE LINK ESTABLISHED</div>
+    </div>
+
+    <script>
+        const video = document.getElementById('video');
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        let currentZoom = 1;
+        let currentMode = 'multi';
+        let isRecording = false;
+        let mediaRecorder;
+        let recordedChunks = [];
+        let threats = [];
+        let blueForceMarkers = [];
+        let stream;
+        
+        async function startCamera() {
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({
+                    video: {
+                        facingMode: { exact: "environment" },
+                        width: { ideal: 1920 },
+                        height: { ideal: 1080 }
+                    }
+                });
+                video.srcObject = stream;
+                video.onloadedmetadata = () => {
+                    canvas.width = video.videoWidth;
+                    canvas.height = video.videoHeight;
+                };
+                video.play();
+                document.getElementById('status').textContent = "BACK CAMERA LOCKED • EAGLEEYE SYSTEM BOOT COMPLETE";
+            } catch (e) {
+                stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+                video.srcObject = stream;
+            }
+        }
+        
+        function resizeCanvas() {
+            if (video.videoWidth) {
+                canvas.width = video.videoWidth;
+                canvas.height = video.videoHeight;
+            }
+        }
+        
+        function drawOverlays() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Blue force markers
+            ctx.strokeStyle = '#00ff00';
+            ctx.lineWidth = 3;
+            blueForceMarkers.forEach((m, i) => {
+                const x = canvas.width * (0.3 + i * 0.15);
+                const y = canvas.height * 0.4;
+                ctx.beginPath();
+                ctx.rect(x - 40, y - 60, 80, 120);
+                ctx.stroke();
+                ctx.fillStyle = '#00ff00';
+                ctx.font = '18px Courier New';
+                ctx.fillText('FRIEND ' + (i+1), x - 35, y - 70);
+            });
+            
+            // Threat boxes
+            ctx.strokeStyle = '#ff0000';
+            threats.forEach(threat => {
+                ctx.beginPath();
+                ctx.rect(threat.x, threat.y, threat.w, threat.h);
+                ctx.stroke();
+                ctx.fillStyle = '#ff0000';
+                ctx.fillText('THREAT ' + threat.type, threat.x, threat.y - 10);
+            });
+            
+            requestAnimationFrame(drawOverlays);
+        }
+        
+        function toggleZoom() {
+            currentZoom = currentZoom === 1 ? 2.8 : currentZoom === 2.8 ? 4 : 1;
+            video.style.transform = `scale(${currentZoom})`;
+            document.getElementById('zoom').textContent = currentZoom.toFixed(1) + 'x';
+        }
+        
+        function toggleMode(mode) {
+            currentMode = mode;
+            document.getElementById('mode').textContent = mode.toUpperCase();
+            
+            if (mode === 'night') {
+                video.style.filter = 'contrast(2.2) brightness(1.6) hue-rotate(90deg) saturate(0.6)';
+            } else if (mode === 'thermal') {
+                video.style.filter = 'contrast(1.9) brightness(1.3) hue-rotate(20deg) saturate(3)';
+            } else {
+                video.style.filter = 'contrast(1.4) brightness(1.2)';
+            }
+        }
+        
+        function toggleBlueForce() {
+            if (blueForceMarkers.length > 0) {
+                blueForceMarkers = [];
+                document.getElementById('blueforce').textContent = '0';
+            } else {
+                blueForceMarkers = [{}, {}, {}, {}];
+                document.getElementById('blueforce').textContent = '4';
+            }
+        }
+        
+        function scanTargets() {
+            threats = [
+                {x: canvas.width*0.25, y: canvas.height*0.35, w: 120, h: 180, type: 'PERSONNEL'},
+                {x: canvas.width*0.65, y: canvas.height*0.45, w: 90, h: 140, type: 'VEHICLE'}
+            ];
+            document.getElementById('threats').textContent = threats.length;
+            
+            setTimeout(() => {
+                document.getElementById('status').textContent = "TARGETS CLASSIFIED • DATA FUSED TO LATTICE";
+            }, 1200);
+        }
+        
+        function autoTargetRecognition() {
+            scanTargets();
+            document.getElementById('status').textContent = "AUTOMATIC TARGET RECOGNITION ACTIVE • CLASSIFICATION RUNNING";
+        }
+        
+        function activateLattice() {
+            document.getElementById('status').textContent = "LATTICE NETWORK FUSION ENABLED • DRONE + VEHICLE FEEDS MERGED";
+            setTimeout(() => {
+                threats.push({x: canvas.width*0.45, y: canvas.height*0.25, w: 110, h: 160, type: 'DRONE'});
+                document.getElementById('threats').textContent = threats.length;
+            }, 900);
+        }
+        
+        function environmentalEnhance() {
+            video.style.filter = 'contrast(2.1) brightness(1.5) saturate(1.4)';
+            setTimeout(() => {
+                video.style.filter = currentMode === 'night' ? 'contrast(2.2) brightness(1.6) hue-rotate(90deg) saturate(0.6)' : 'contrast(1.4) brightness(1.2)';
+            }, 2800);
+        }
+        
+        function startRecording() {
+            if (!isRecording) {
+                recordedChunks = [];
+                mediaRecorder = new MediaRecorder(stream);
+                mediaRecorder.ondataavailable = e => recordedChunks.push(e.data);
+                mediaRecorder.onstop = () => {
+                    const blob = new Blob(recordedChunks, { type: 'video/mp4' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'eagleeye_mission_' + Date.now() + '.mp4';
+                    a.click();
+                };
+                mediaRecorder.start();
+                isRecording = true;
+                document.getElementById('status').textContent = "MISSION RECORDING ACTIVE";
+            } else {
+                mediaRecorder.stop();
+                isRecording = false;
+                document.getElementById('status').textContent = "RECORDING SAVED TO DEVICE";
+            }
+        }
+        
+        // Real GPS
+        function getGPS() {
+            if (navigator.geolocation) {
+                navigator.geolocation.watchPosition(pos => {
+                    const lat = pos.coords.latitude.toFixed(2);
+                    const lon = pos.coords.longitude.toFixed(2);
+                    document.getElementById('gps').textContent = lat + '°N ' + lon + '°W';
+                });
+            }
+        }
+        
+        window.onload = () => {
+            startCamera();
+            getGPS();
+            setTimeout(() => {
+                resizeCanvas();
+                drawOverlays();
+            }, 800);
+            
+            // Live threat flicker
+            setInterval(() => {
+                if (threats.length > 0 && Math.random() > 0.6) {
+                    document.getElementById('threats').textContent = threats.length + (Math.random() > 0.7 ? 1 : 0);
+                }
+            }, 1700);
+        };
+    </script>
+</body>
+</html>
